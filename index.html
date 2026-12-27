@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#071321">
+<title>Новогодний захват мишени — Дартс Лига Поморья</title>
+<meta name="description" content="Новогодняя версия игры «Захват мишени»: выбирайте команды ёлочными шарами и захватывайте сектора — мишень украшается гирляндами цвета команды.">
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Новогодний захват">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<style>
+  :root{
+    --ink:#06101C; --panel:rgba(11,26,43,.86); --panel2:rgba(8,20,35,.76);
+    --line:rgba(160,205,255,.22); --cream:#FFF8EC; --muted:#A8BCD3;
+    --blue:#76D4FF; --blue-deep:#3BAFE8; --gold:#F7C65B;
+    --red:#E86A6A; --green:#8FD46A;
+    --shadow:0 24px 60px rgba(0,0,0,.42);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0; color:var(--cream); font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+    display:flex; flex-direction:column; height:100dvh; overflow:hidden; position:relative; isolation:isolate;
+    background:
+      radial-gradient(120% 85% at 82% -8%, rgba(247,198,91,.16), transparent 58%),
+      radial-gradient(110% 80% at 8% 108%, rgba(122,213,255,.14), transparent 60%),
+      linear-gradient(180deg,#06101E 0%,#0A1A2A 48%,#0B211F 100%);
+  }
+  #snow{position:fixed; inset:0; width:100%; height:100%; z-index:1; pointer-events:none}
+  .aurora{position:fixed; z-index:0; border-radius:50%; filter:blur(72px); opacity:.55; pointer-events:none; mix-blend-mode:screen}
+  .aurora-a{left:-18vmax; top:-18vmax; width:64vmax; height:52vmax; background:radial-gradient(circle, rgba(86,190,235,.45), rgba(86,190,235,0) 66%); animation:driftA 22s ease-in-out infinite alternate}
+  .aurora-b{right:-20vmax; bottom:-20vmax; width:58vmax; height:48vmax; background:radial-gradient(circle, rgba(247,198,91,.34), rgba(247,198,91,0) 65%); animation:driftB 27s ease-in-out infinite alternate}
+  @keyframes driftA{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(5vw,4vh,0) scale(1.12)}}
+  @keyframes driftB{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(-4vw,-3vh,0) scale(1.14)}}
+
+  /* ---------- шапка ---------- */
+  header{
+    position:relative; z-index:2; flex:0 0 auto; display:flex; align-items:center; justify-content:space-between;
+    gap:10px; padding:9px 14px; border-bottom:1px solid rgba(160,205,255,.14);
+    background:linear-gradient(180deg, rgba(6,17,30,.8), rgba(6,17,30,.34));
+    backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+  }
+  .brand{display:flex; align-items:center; gap:10px; min-width:0}
+  .brand-mark{width:32px; height:32px; flex:none; color:var(--gold); filter:drop-shadow(0 0 8px rgba(247,198,91,.42))}
+  .brand-text{min-width:0}
+  .eyebrow{font-size:10px; letter-spacing:.22em; color:var(--gold); font-weight:800; line-height:1}
+  header h1{font-size:18px; letter-spacing:.08em; margin:2px 0 0; font-weight:900; line-height:1.15}
+  header .sub{color:var(--muted); font-size:9px; letter-spacing:.12em; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+
+  .screen{flex:1; min-height:0; display:none; position:relative; z-index:2}
+  .screen.active{display:flex}
+
+  /* ---------- настройка ---------- */
+  #setup{flex-direction:column; justify-content:center; align-items:center; padding:16px; overflow:auto}
+  [hidden]{display:none !important}
+  #setup .card{
+    position:relative; background:linear-gradient(160deg, rgba(14,31,50,.9), rgba(9,22,37,.92));
+    border:1px solid rgba(160,205,255,.2); border-radius:22px; padding:22px;
+    display:flex; flex-direction:column; gap:14px; width:min(560px,100%); box-shadow:var(--shadow);
+    backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+  }
+  #setup .card::before{
+    content:''; position:absolute; inset:-1px; border-radius:22px; pointer-events:none;
+    background:radial-gradient(100% 60% at 85% -10%, rgba(247,198,91,.16), transparent 60%);
+  }
+  .setup-kicker{font-size:10px; letter-spacing:.22em; color:var(--gold); font-weight:800; margin-bottom:-2px}
+  .team-row{display:grid; grid-template-columns:92px minmax(0,1fr); gap:6px 10px; align-items:center}
+  .team-row label{grid-row:1 / span 2; color:var(--muted); font-size:13px; font-weight:700}
+  .team-row input{
+    grid-column:2; width:100%; background:rgba(7,17,29,.86); color:var(--cream); border:1px solid var(--line);
+    border-radius:11px; padding:11px 13px; font-size:17px; font-weight:800; outline:none;
+  }
+  .team-row input:focus{border-color:var(--blue); box-shadow:0 0 0 3px rgba(118,212,255,.16)}
+  .ornaments{grid-column:2; display:flex; flex-wrap:wrap; gap:5px; align-items:flex-end; min-height:50px}
+  .orn{
+    position:relative; width:40px; height:50px; flex:0 0 auto; padding:0; border:0; background:none;
+    cursor:pointer; outline:none;
+  }
+  .orn:focus-visible{border-radius:12px; outline:2px solid var(--blue); outline-offset:4px}
+  .orn .hanger{position:absolute; left:50%; top:1px; width:9px; height:9px; margin-left:-4.5px; border:2px solid rgba(247,198,91,.85); border-radius:50%; z-index:3}
+  .orn .cap{
+    position:absolute; left:50%; bottom:32px; width:13px; height:10px; margin-left:-6.5px; z-index:3;
+    background:linear-gradient(180deg,#FFE8A8 0%,#D29C45 55%,#8D611F 100%);
+    border-radius:3px 3px 2px 2px; box-shadow:0 1px 2px rgba(0,0,0,.55);
+  }
+  .orn .cap::after{content:''; position:absolute; left:2px; right:2px; top:2px; height:1px; background:rgba(255,255,255,.55); border-radius:1px}
+  .orn .ball{
+    position:absolute; left:2px; bottom:0; width:36px; height:36px; border-radius:50%;
+    background:
+      radial-gradient(circle at 34% 29%, rgba(255,255,255,.98) 0%, rgba(255,255,255,.58) 7%, rgba(255,255,255,0) 26%),
+      radial-gradient(circle at 67% 76%, rgba(0,0,0,.52) 0%, rgba(0,0,0,0) 55%),
+      linear-gradient(135deg, var(--c) 0%, var(--c) 46%, rgba(0,0,0,.22) 100%);
+    box-shadow:inset -5px -7px 10px rgba(0,0,0,.46), inset 3px 3px 6px rgba(255,255,255,.18), 0 4px 9px rgba(0,0,0,.5);
+    transition:transform .16s ease, box-shadow .16s ease;
+  }
+  .orn:hover .ball{transform:translateY(-2px) scale(1.03)}
+  .orn.on .ball{
+    transform:scale(1.04);
+    box-shadow:inset -5px -7px 10px rgba(0,0,0,.42), inset 3px 3px 6px rgba(255,255,255,.22),
+      0 0 0 3px rgba(255,248,236,.92), 0 0 22px var(--c), 0 4px 9px rgba(0,0,0,.45);
+  }
+  .orn.on::after{
+    content:'✓'; position:absolute; right:-3px; bottom:-3px; width:16px; height:16px; border-radius:50%;
+    background:var(--cream); color:#0B1B2A; font-size:11px; font-weight:900; display:grid; place-items:center;
+    box-shadow:0 2px 6px rgba(0,0,0,.45); z-index:4;
+  }
+  .hintline{color:var(--muted); font-size:13px; line-height:1.45}
+  .setup-msg{min-height:18px; color:var(--gold); font-size:12px; line-height:1.3}
+  .setup-foot{color:var(--muted); font-size:12px; line-height:1.45; opacity:.85}
+
+  .btn{
+    background:linear-gradient(180deg,#9BE2FF 0%, #58C4F3 100%); color:#04202C; border:0; border-radius:12px;
+    padding:13px 18px; font-size:16px; font-weight:800; letter-spacing:.02em; cursor:pointer;
+    box-shadow:0 6px 16px rgba(60,170,230,.25);
+  }
+  .btn.ghost{background:rgba(9,22,37,.64); color:var(--cream); border:1px solid var(--line); box-shadow:none}
+  .btn:active{transform:translateY(1px)}
+  .btn.small{padding:8px 12px; font-size:13px; border-radius:10px}
+  .btn:focus-visible{outline:2px solid var(--cream); outline-offset:3px}
+
+  /* ---------- игра: мобильная раскладка ---------- */
+  #game{flex-direction:column; gap:8px; padding:8px 10px 10px; min-height:0}
+
+  .top{display:grid; grid-template-columns:1fr 1fr; gap:8px; flex:0 0 auto}
+  .team-card{
+    display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:8px;
+    background:var(--panel); border:1px solid var(--line); border-radius:15px; padding:9px 12px; min-width:0;
+    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); transition:border-color .2s, box-shadow .2s;
+  }
+  .team-card.active{
+    border-color:var(--team,var(--blue));
+    box-shadow:0 0 0 1px var(--team,var(--blue)) inset, 0 0 22px rgba(118,212,255,.18);
+  }
+  .team-card .dot{width:14px; height:14px; border-radius:50%; flex:none; background:radial-gradient(circle at 32% 28%, #fff 0%, rgba(255,255,255,.55) 10%, transparent 32%), var(--c,var(--blue)); box-shadow:inset -2px -3px 4px rgba(0,0,0,.45), 0 0 10px var(--c,var(--blue))}
+  .team-card .nm{font-size:15px; font-weight:800; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .team-card .pts{font-size:22px; font-weight:900; font-variant-numeric:tabular-nums}
+  .team-card .pts small{font-size:11px; color:var(--muted); font-weight:700}
+
+  .turn{
+    flex:0 0 auto; display:flex; align-items:center; gap:9px;
+    background:var(--panel2); border:1px solid var(--line); border-radius:12px; padding:7px 12px;
+    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+  }
+  .turn .cap{color:var(--muted); font-size:10px; letter-spacing:.14em}
+  .turn .who{display:flex; align-items:center; gap:7px; font-size:16px; font-weight:900}
+  .turn .dot{width:12px; height:12px; border-radius:50%; background:radial-gradient(circle at 32% 28%, #fff 0%, rgba(255,255,255,.55) 10%, transparent 32%), var(--c,var(--blue)); box-shadow:0 0 10px var(--c,var(--blue)); flex:none}
+  .darts{display:flex; gap:4px; margin-left:auto}
+  .darts i{width:16px; height:5px; border-radius:3px; background:#2A3D52}
+  .darts i.on{background:var(--blue); box-shadow:0 0 6px rgba(118,212,255,.35)}
+
+  .board-wrap{position:relative; flex:1 1 auto; min-height:150px; min-width:0}
+  .board-wrap::before{
+    content:''; position:absolute; inset:0; pointer-events:none;
+    background:radial-gradient(circle at 50% 48%, rgba(118,212,255,.17), rgba(118,212,255,0) 62%);
+    filter:blur(10px);
+  }
+  svg.board{position:absolute; inset:0; width:100%; height:100%; filter:drop-shadow(0 18px 28px rgba(0,0,0,.35))}
+  .wedge{cursor:pointer}
+  #lights, #rimLights{pointer-events:none}
+  .garland{transition:opacity .3s ease; pointer-events:none}
+  .garland-shadow{fill:none; stroke:#04101B; stroke-width:5.2; stroke-linecap:round; stroke-linejoin:round; opacity:.62}
+  .garland-wire{fill:none; stroke:var(--col,#F7C65B); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+  .bulb-wrap{animation:bulbTwinkle 2.4s ease-in-out infinite}
+  .bulb-halo{fill:var(--col,#F7C65B); opacity:.3; animation:bulbGlow 2.2s ease-in-out infinite}
+  .bulb{fill:var(--bulb,#FFF8EC); stroke:rgba(5,14,24,.35); stroke-width:.5}
+  @keyframes bulbGlow{0%,100%{opacity:.18}50%{opacity:.56}}
+  @keyframes bulbTwinkle{0%,100%{opacity:.86}50%{opacity:1}}
+  .rim-halo{fill:var(--rc,#F7C65B); opacity:.22}
+  .rim-bulb{fill:#FFF8EC}
+  .rim-light{animation:rimTwinkle 2.8s ease-in-out infinite}
+  @keyframes rimTwinkle{0%,100%{opacity:.55}50%{opacity:1}}
+
+  #numbers{flex:0 0 auto; display:grid; grid-template-columns:repeat(6,1fr); gap:6px}
+  .nums{
+    height:44px; border-radius:11px; background:rgba(9,23,39,.8); color:var(--cream);
+    border:1px solid var(--line); font-size:16px; font-weight:800; cursor:pointer;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.04);
+  }
+  .nums.bull{grid-column:span 2; font-size:15px}
+  .nums.taken{opacity:.3; border-style:dashed}
+  .nums:disabled{pointer-events:none}
+  .nums:active{transform:translateY(1px)}
+
+  .hint{flex:0 0 auto; color:var(--muted); font-size:12px; text-align:center; line-height:1.3; min-height:16px}
+  .actions{flex:0 0 auto; display:grid; grid-template-columns:1fr 1fr; gap:8px}
+  .actions .btn{padding:14px 8px; font-size:15px}
+
+  /* ---------- победа ---------- */
+  #win{position:fixed; inset:0; background:rgba(3,8,15,.83); display:none; place-items:center; z-index:20; padding:20px; backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px)}
+  #win.on{display:grid}
+  #win .box{
+    position:relative; overflow:hidden;
+    background:linear-gradient(165deg, rgba(20,44,66,.98), rgba(8,21,36,.99));
+    border:1px solid rgba(247,198,91,.36); border-radius:24px;
+    padding:28px 30px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:10px;
+    max-width:420px; box-shadow:0 30px 90px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,255,255,.08);
+  }
+  #win .box::before{content:''; position:absolute; inset:-40% -25% auto; height:160px; background:radial-gradient(ellipse at center, rgba(247,198,91,.22), transparent 70%); pointer-events:none}
+  .win-mark{width:46px; height:46px; color:var(--gold); filter:drop-shadow(0 0 12px rgba(247,198,91,.45)); position:relative}
+  #win .t{font-size:12px; letter-spacing:.22em; color:var(--gold); font-weight:800; position:relative}
+  #win .w{font-size:34px; font-weight:900; position:relative}
+  #win .d{color:var(--muted); font-size:14px; position:relative}
+  .win-note{color:var(--cream); font-size:14px; font-weight:700; letter-spacing:.04em; margin:2px 0 4px; position:relative}
+  #win .btn{position:relative; min-width:190px}
+  .win-actions{display:flex; flex-direction:column; gap:8px; width:100%; align-items:center; position:relative}
+
+  /* ---------- низкие экраны ---------- */
+  @media (max-height:720px){
+    header{padding:6px 12px}
+    .brand-mark{width:28px; height:28px}
+    header h1{font-size:15px}
+    header .sub{display:none}
+    #game{gap:6px; padding:6px 8px 8px}
+    .team-card{padding:7px 10px; border-radius:12px}
+    .team-card .nm{font-size:14px}
+    .team-card .pts{font-size:19px}
+    .turn{padding:5px 10px; border-radius:10px}
+    .turn .who{font-size:15px}
+    .nums{height:38px; font-size:15px; border-radius:9px}
+    .hint{display:none}
+    .actions{gap:6px}
+    .actions .btn{padding:11px 6px; font-size:14px}
+    .board-wrap{min-height:120px}
+  }
+
+  /* ---------- десктоп ---------- */
+  @media (min-width:900px) and (min-height:560px){
+    header h1{font-size:19px}
+    header .sub{font-size:11px}
+    .screen#game.active{
+      display:grid; gap:10px 16px; padding:10px 16px 12px;
+      grid-template-columns:minmax(0,1fr) 340px;
+      grid-template-rows:auto auto auto auto 1fr;
+      grid-template-areas:
+        "board top"
+        "board turn"
+        "board hint"
+        "board numbers"
+        "board actions";
+    }
+    .board-wrap{grid-area:board}
+    .top{grid-area:top; grid-template-columns:1fr}
+    .turn{grid-area:turn; padding:10px 14px}
+    .team-card{padding:10px 14px}
+    .team-card .pts{font-size:24px}
+    .hint{grid-area:hint; min-height:32px; align-self:start; padding-top:4px}
+    #numbers{grid-area:numbers; grid-template-columns:repeat(auto-fit, minmax(42px,1fr)); align-self:start}
+    .nums{height:40px; font-size:14px}
+    .nums.bull{grid-column:span 1}
+    .actions{grid-area:actions; align-self:end}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .aurora,.bulb-wrap,.bulb-halo,.rim-light{animation:none}
+  }
+</style>
+</head>
+<body>
+
+<canvas id="snow" aria-hidden="true"></canvas>
+<div class="aurora aurora-a" aria-hidden="true"></div>
+<div class="aurora aurora-b" aria-hidden="true"></div>
+
+<header>
+  <div class="brand">
+    <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true">
+      <g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+        <path d="M24 4v40M7.7 14l32.6 20M40.3 14L7.7 34"/>
+        <path d="M24 11l-4-4M24 11l4-4M24 37l-4 4M24 37l4 4"/>
+        <path d="M12 18l-5-1M12 18l1-5M36 30l5 1M36 30l-1 5M36 18l5-1M36 18l-1-5M12 30l-5 1M12 30l1 5"/>
+      </g>
+    </svg>
+    <div class="brand-text">
+      <div class="eyebrow">НОВОГОДНИЙ</div>
+      <h1>ЗАХВАТ МИШЕНИ</h1>
+      <div class="sub">ДАРТС ЛИГА ПОМОРЬЯ · 11 СЕКТОРОВ</div>
+    </div>
+  </div>
+  <button class="btn ghost small" id="toSetup" hidden>Команды</button>
+</header>
+
+<section class="screen active" id="setup">
+  <div class="card">
+    <div class="setup-kicker">СОБИРАЕМ КОМАНДЫ</div>
+    <div class="team-row">
+      <label>Команда 1</label>
+      <input id="name1" value="К1" maxlength="18" autocomplete="off">
+      <div class="ornaments" id="sw1" role="group" aria-label="Цвет команды 1"></div>
+    </div>
+    <div class="team-row">
+      <label>Команда 2</label>
+      <input id="name2" value="К2" maxlength="18" autocomplete="off">
+      <div class="ornaments" id="sw2" role="group" aria-label="Цвет команды 2"></div>
+    </div>
+    <div class="hintline">Отмечайте сектора, в которые попала команда: тапом по мишени или по крупной цифре внизу.
+      BULL — такой же сектор. Кто первым захватил 11 секторов, тот победил.</div>
+    <div class="setup-msg" id="setupMsg" aria-live="polite"></div>
+    <button class="btn" id="start">Начать раунд</button>
+    <div class="setup-foot">Выберите ёлочный шар — на мишени загорятся гирлянды его цвета.</div>
+  </div>
+</section>
+
+<section class="screen" id="game">
+  <div class="top">
+    <div class="team-card" id="card1">
+      <span class="dot" id="d1"></span>
+      <span class="nm" id="s1n">К1</span>
+      <span class="pts"><span id="s1p">0</span><small>/11</small></span>
+    </div>
+    <div class="team-card" id="card2">
+      <span class="dot" id="d2"></span>
+      <span class="nm" id="s2n">К2</span>
+      <span class="pts"><span id="s2p">0</span><small>/11</small></span>
+    </div>
+  </div>
+
+  <div class="turn">
+    <span class="cap">ХОДИТ</span>
+    <span class="who"><span class="dot" id="turnDot"></span><span id="turnName">—</span></span>
+    <span class="darts" id="darts"><i></i><i></i><i></i></span>
+  </div>
+
+  <div class="board-wrap">
+    <svg class="board" id="board" viewBox="0 0 420 420" preserveAspectRatio="xMidYMid meet" aria-label="Мишень"></svg>
+  </div>
+
+  <div id="numbers"></div>
+
+  <div class="hint" id="hint">Тапните сектор на мишени или цифру внизу</div>
+
+  <div class="actions">
+    <button class="btn ghost" id="undo">Отменить</button>
+    <button class="btn ghost" id="switch">Передать ход</button>
+    <button class="btn ghost" id="reset">Новый раунд</button>
+    <button class="btn" id="again">Заново</button>
+  </div>
+</section>
+
+<div id="win">
+  <div class="box">
+    <svg class="win-mark" viewBox="0 0 48 48" aria-hidden="true">
+      <g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+        <path d="M24 4v40M7.7 14l32.6 20M40.3 14L7.7 34"/>
+        <path d="M24 11l-4-4M24 11l4-4M24 37l-4 4M24 37l4 4"/>
+        <path d="M12 18l-5-1M12 18l1-5M36 30l5 1M36 30l-1 5M36 18l5-1M36 18l-1-5M12 30l-5 1M12 30l1 5"/>
+      </g>
+    </svg>
+    <div class="t">ПОБЕДА</div>
+    <div class="w" id="winName">—</div>
+    <div class="d" id="winInfo">—</div>
+    <div class="win-note">С Новым годом!</div>
+    <div class="win-actions">
+      <button class="btn" id="winAgain">Играть снова</button>
+      <button class="btn ghost" id="winUndo" style="padding:11px 8px;font-size:14px">Отменить последний сектор</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---------- данные ----------
+const ORDER = [20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5]; // по часовой стрелке от верха
+const COLORS = ['#F2A03D','#56BEEB','#8FD46A','#E86A6A'];
+const COLOR_NAMES = {
+  '#F2A03D':'Золотой шар',
+  '#56BEEB':'Голубой шар',
+  '#8FD46A':'Зелёный шар',
+  '#E86A6A':'Красный шар'
+};
+const WIN_AT = 11;      // до 11 захваченных секторов
+const PER_TURN = 3;     // дротиков в подходе
+
+const state = {
+  teams: [{name:'К1', color:COLORS[0]}, {name:'К2', color:COLORS[1]}],
+  claims: {},           // { '20':0, 'BULL':1 }
+  turn: 0,
+  inTurn: 0,
+  history: [],
+  over: false
+};
+
+const $ = s => document.querySelector(s);
+const score = i => Object.values(state.claims).filter(t => t === i).length;
+
+function hexToRgb(hex){
+  const n = parseInt(hex.replace('#',''), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function tint(hex, amount){
+  const [r,g,b] = hexToRgb(hex);
+  const m = c => Math.round(c + (255 - c) * amount);
+  return `rgb(${m(r)},${m(g)},${m(b)})`;
+}
+
+function showHint(text){
+  const h = $('#hint');
+  h.textContent = text;
+  clearTimeout(showHint._t);
+  showHint._t = setTimeout(() => { h.textContent = 'Тапните сектор на мишени или цифру внизу'; }, 2400);
+}
+function showSetupMsg(text){
+  const el = $('#setupMsg');
+  if (!el) return;
+  el.textContent = text;
+  clearTimeout(showSetupMsg._t);
+  showSetupMsg._t = setTimeout(() => { el.textContent = ''; }, 2600);
+}
+
+// ---------- геометрия ----------
+function polar(cx, cy, r, deg){
+  const a = (deg - 90) * Math.PI / 180;
+  return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+}
+function wedgePath(cx, cy, rIn, rOut, a1, a2){
+  const [x1,y1] = polar(cx,cy,rIn,a1), [x2,y2] = polar(cx,cy,rOut,a1);
+  const [x3,y3] = polar(cx,cy,rOut,a2), [x4,y4] = polar(cx,cy,rIn,a2);
+  const large = (a2 - a1) > 180 ? 1 : 0;
+  return `M ${x1} ${y1} L ${x2} ${y2} A ${rOut} ${rOut} 0 ${large} 1 ${x3} ${y3} L ${x4} ${y4} A ${rIn} ${rIn} 0 ${large} 0 ${x1} ${y1} Z`;
+}
+function smoothCurve(pts){
+  let d = `M ${pts[0][0].toFixed(2)} ${pts[0][1].toFixed(2)}`;
+  for (let i = 0; i < pts.length - 1; i++){
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+    const c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = p1[1] + (p2[1] - p0[1]) / 6;
+    const c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = p2[1] - (p3[1] - p1[1]) / 6;
+    d += ` C ${c1x.toFixed(2)} ${c1y.toFixed(2)} ${c2x.toFixed(2)} ${c2y.toFixed(2)} ${p2[0].toFixed(2)} ${p2[1].toFixed(2)}`;
+  }
+  return d;
+}
+
+function buildBoard(){
+  const svg = $('#board');
+  const cx = 210, cy = 210;
+  const rBull = 18, rInside = 34;
+  const rTripleIn = 116, rTripleOut = 134;
+  const rDoubleIn = 166, rDoubleOut = 184;
+  const rNum = 195;
+
+  let out = `
+    <defs>
+      <radialGradient id="boardBg" cx="50%" cy="46%" r="62%">
+        <stop offset="0%" stop-color="#102337"/>
+        <stop offset="68%" stop-color="#0A1726"/>
+        <stop offset="100%" stop-color="#07101B"/>
+      </radialGradient>
+    </defs>
+    <circle cx="${cx}" cy="${cy}" r="206" fill="url(#boardBg)" stroke="rgba(247,198,91,.45)" stroke-width="2"/>
+  `;
+
+  ORDER.forEach((num, i) => {
+    const c = i * 18;
+    out += `<path class="wedge" data-num="${num}" d="${wedgePath(cx,cy,rInside,rDoubleOut,c-8.4,c+8.4)}"
+              fill="${i%2 ? '#162A3F' : '#111E2F'}" stroke="#2C445D" stroke-width="1.2"/>`;
+  });
+
+  [rTripleIn, rTripleOut, rDoubleIn].forEach(r => {
+    out += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#2C445D" stroke-width="1"/>`;
+  });
+  out += `<circle cx="${cx}" cy="${cy}" r="${rDoubleOut}" fill="none" stroke="#2C445D" stroke-width="1.4"/>`;
+  out += `<circle class="wedge" data-num="BULL" cx="${cx}" cy="${cy}" r="${rBull}" fill="#1C3148" stroke="#2C445D" stroke-width="1.4"/>`;
+  out += `<text x="${cx}" y="${cy}" fill="#9BB0C9" font-size="8" font-weight="800" text-anchor="middle" dominant-baseline="central" pointer-events="none">BULL</text>`;
+  out += `<circle cx="${cx}" cy="${cy}" r="${rInside}" fill="none" stroke="#2C445D" stroke-width="1.2"/>`;
+
+  ORDER.forEach((num, i) => {
+    const [x,y] = polar(cx, cy, rNum, i * 18);
+    out += `<text class="bnum" data-bnum="${num}" x="${x}" y="${y}" fill="#FFF8EC" font-size="21" font-weight="800"
+              text-anchor="middle" dominant-baseline="central" pointer-events="none">${num}</text>`;
+  });
+
+  // Гирлянда по внешнему ободу мишени
+  out += '<g id="rimLights">';
+  const rimCount = 28;
+  for (let k = 0; k < rimCount; k++){
+    const [x,y] = polar(cx, cy, 207, k * 360 / rimCount);
+    const rc = k % 2 ? '#F7C65B' : '#BFE9FF';
+    out += `<g class="rim-light" style="--rc:${rc};animation-delay:-${(k * 0.21).toFixed(2)}s"><circle class="rim-halo" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2"/><circle class="rim-bulb" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.45"/></g>`;
+  }
+  out += '</g>';
+
+  // Слой с гирляндами внутри захваченных секторов
+  out += '<g id="lights"></g>';
+
+  svg.innerHTML = out;
+  svg.querySelectorAll('.wedge').forEach(el => el.addEventListener('click', () => claim(el.dataset.num)));
+  buildGarlands();
+}
+
+function bulbMarkup(points, delayBase){
+  return points.map((p, idx) =>
+    `<g class="bulb-wrap" style="animation-delay:-${(delayBase + idx * 0.13).toFixed(2)}s">` +
+      `<circle class="bulb-halo" cx="${p[0].toFixed(2)}" cy="${p[1].toFixed(2)}" r="5.2"/>` +
+      `<circle class="bulb" cx="${p[0].toFixed(2)}" cy="${p[1].toFixed(2)}" r="2.2"/>` +
+    `</g>`
+  ).join('');
+}
+
+function buildGarlands(){
+  const layer = $('#lights');
+  if (!layer) return;
+  let html = '';
+  ORDER.forEach((num, i) => {
+    const c = i * 18;
+    const pts = [];
+    for (let k = 0; k < 7; k++){
+      const t = k / 6;
+      const rr = 46 + t * 112;
+      const amp = 2.8 * (0.55 + 0.45 * Math.sin(Math.PI * t));
+      const off = (k % 2 ? 1 : -1) * amp;
+      pts.push(polar(210, 210, rr, c + off));
+    }
+    const d = smoothCurve(pts);
+    html += `<g class="garland" data-num="${num}" style="opacity:0">` +
+              `<path class="garland-shadow" d="${d}"/>` +
+              `<path class="garland-wire" d="${d}"/>` +
+              bulbMarkup(pts, i * 0.18) +
+            `</g>`;
+  });
+  const bullPts = Array.from({length: 10}, (_, k) => polar(210, 210, 26, k * 36));
+  const dBull = 'M 210 184 A 26 26 0 1 1 210 236 A 26 26 0 1 1 210 184';
+  html += `<g class="garland" data-num="BULL" style="opacity:0">` +
+            `<path class="garland-shadow" d="${dBull}"/>` +
+            `<path class="garland-wire" d="${dBull}"/>` +
+            bulbMarkup(bullPts, 1.1) +
+          `</g>`;
+  layer.innerHTML = html;
+}
+
+function updateGarlands(){
+  document.querySelectorAll('.garland').forEach(g => {
+    const key = g.dataset.num;
+    const owner = state.claims[key];
+    if (owner === undefined){
+      g.style.opacity = 0;
+      g.classList.remove('on');
+      return;
+    }
+    const col = state.teams[owner].color;
+    g.style.setProperty('--col', col);
+    g.style.setProperty('--bulb', tint(col, .68));
+    g.classList.add('on');
+    g.style.opacity = 1;
+  });
+}
+
+function buildNumbers(){
+  const wrap = $('#numbers');
+  wrap.innerHTML = '';
+  const add = (num, label, cls) => {
+    const b = document.createElement('button');
+    b.className = 'nums' + (cls ? ' ' + cls : '');
+    b.textContent = label;
+    b.dataset.num = num;
+    b.addEventListener('click', () => claim(num));
+    wrap.appendChild(b);
+  };
+  // цифры кнопок — по порядку 1…20, BULL последним
+  for (let n = 1; n <= 20; n++) add(String(n), n, '');
+  add('BULL', 'BULL', 'bull');
+}
+
+// ---------- игровая логика ----------
+function claim(key){
+  if (state.over) return;
+  key = String(key);
+  if (state.claims[key] !== undefined){ showHint(`Сектор ${key} уже захвачен`); return; }
+
+  state.claims[key] = state.turn;
+  state.history.push({key, team: state.turn});
+  state.inTurn++;
+
+  if (score(state.turn) >= WIN_AT){
+    state.over = true; render(); showWin(state.turn); return;
+  }
+  if (state.inTurn >= PER_TURN){ state.turn = 1 - state.turn; state.inTurn = 0; }
+  render();
+}
+
+function undo(){
+  const last = state.history.pop();
+  if (!last){ showHint('Отменять нечего'); return; }
+  delete state.claims[last.key];
+  state.turn = last.team;
+  state.inTurn = Math.max(0, state.inTurn - 1);
+  state.over = false;
+  $('#win').classList.remove('on');
+  render();
+  showHint(`Отменён захват: ${last.key}`);
+}
+
+function switchTurn(){
+  if (state.over) return;
+  state.turn = 1 - state.turn; state.inTurn = 0; render();
+}
+
+function resetRound(){
+  state.claims = {}; state.history = []; state.turn = 0; state.inTurn = 0; state.over = false;
+  $('#win').classList.remove('on');
+  render();
+  showHint('Новый раунд');
+}
+
+function showWin(i){
+  const t = state.teams[i];
+  $('#winName').textContent = t.name;
+  $('#winName').style.color = t.color;
+  $('#winInfo').textContent = `Захвачено ${score(i)} из ${WIN_AT} секторов`;
+  $('#win').classList.add('on');
+  reportResult('Захват мишени', `${t.name} — ${score(i)} : ${score(1 - i)} секторов`);
+}
+
+// результат — в приложение (история на телефоне)
+function reportResult(game, text){
+  try { parent.postMessage({type:'darts-result', game: game, text: text, ts: Date.now()}, '*'); } catch(e){}
+}
+
+// ---------- отрисовка ----------
+function render(){
+  document.querySelectorAll('#board .wedge').forEach(el => {
+    const k = String(el.dataset.num);
+    const owner = state.claims[k];
+    if (owner === undefined){
+      const idx = ORDER.indexOf(Number(el.dataset.num));
+      el.setAttribute('fill', el.dataset.num === 'BULL' ? '#1C3148' : (idx % 2 ? '#162A3F' : '#111E2F'));
+    } else {
+      el.setAttribute('fill', state.teams[owner].color);
+    }
+  });
+
+  document.querySelectorAll('#board .bnum').forEach(el => {
+    const owner = state.claims[String(el.dataset.bnum)];
+    const claimed = owner !== undefined;
+    el.setAttribute('font-size', claimed ? '17' : '21');
+    el.setAttribute('fill', claimed ? state.teams[owner].color : '#FFF8EC');
+    el.setAttribute('font-weight', '800');
+  });
+
+  document.querySelectorAll('.nums').forEach(b => {
+    const taken = state.claims[String(b.dataset.num)] !== undefined;
+    b.classList.toggle('taken', taken);
+    b.disabled = taken || state.over;
+  });
+
+  const cur = state.teams[state.turn];
+  $('#turnName').textContent = cur.name;
+  $('#turnDot').style.setProperty('--c', cur.color);
+
+  const dots = document.querySelectorAll('#darts i');
+  dots.forEach((el, i) => el.classList.toggle('on', i < PER_TURN - state.inTurn));
+
+  for (let i = 0; i < 2; i++){
+    const t = state.teams[i];
+    $(`#s${i+1}n`).textContent = t.name;
+    $(`#s${i+1}p`).textContent = score(i);
+    $(`#d${i+1}`).style.setProperty('--c', t.color);
+    $(`#card${i+1}`).style.setProperty('--team', t.color);
+    $(`#card${i+1}`).classList.toggle('active', i === state.turn && !state.over);
+  }
+
+  updateGarlands();
+}
+
+// ---------- настройка ----------
+function buildSwatches(boxId, teamIndex){
+  const box = $(boxId);
+  box.innerHTML = '';
+  COLORS.forEach(c => {
+    const on = state.teams[teamIndex].color === c;
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'orn' + (on ? ' on' : '');
+    el.style.setProperty('--c', c);
+    el.dataset.color = c;
+    el.title = COLOR_NAMES[c] || 'Ёлочный шар';
+    el.setAttribute('aria-label', `${COLOR_NAMES[c] || 'Ёлочный шар'} — цвет команды ${teamIndex + 1}`);
+    el.setAttribute('aria-pressed', on ? 'true' : 'false');
+    el.innerHTML = '<span class="hanger"></span><span class="cap"></span><span class="ball"></span>';
+    el.addEventListener('click', () => {
+      if (state.teams[1 - teamIndex].color === c){ showSetupMsg('Этот шар уже выбран другой командой'); return; }
+      state.teams[teamIndex].color = c;
+      buildSwatches(boxId, teamIndex);
+      render();
+    });
+    box.appendChild(el);
+  });
+}
+
+function startRound(){
+  state.teams[0].name = ($('#name1').value.trim() || 'К1').slice(0, 18);
+  state.teams[1].name = ($('#name2').value.trim() || 'К2').slice(0, 18);
+  state.claims = {}; state.history = []; state.turn = 0; state.inTurn = 0; state.over = false;
+  $('#win').classList.remove('on');
+  $('#setup').classList.remove('active');
+  $('#game').classList.add('active');
+  $('#setupMsg').textContent = '';
+  $('#toSetup').hidden = false;
+  render();
+}
+
+$('#start').addEventListener('click', startRound);
+$('#undo').addEventListener('click', undo);
+$('#switch').addEventListener('click', switchTurn);
+$('#reset').addEventListener('click', resetRound);
+$('#again').addEventListener('click', resetRound);
+$('#winAgain').addEventListener('click', resetRound);
+$('#winUndo').addEventListener('click', () => { undo(); showHint('Сектор возвращён — можно исправить'); });
+$('#toSetup').addEventListener('click', () => {
+  $('#game').classList.remove('active');
+  $('#setup').classList.add('active');
+  $('#setupMsg').textContent = '';
+  $('#toSetup').hidden = true;
+  buildSwatches('#sw1', 0);
+  buildSwatches('#sw2', 1);
+});
+
+buildBoard();
+buildNumbers();
+buildSwatches('#sw1', 0);
+buildSwatches('#sw2', 1);
+render();
+
+// ---------- снег и звёзды ----------
+(function(){
+  const canvas = document.getElementById('snow');
+  const ctx = canvas.getContext('2d');
+  let w = 0, h = 0, dpr = 1;
+  let flakes = [], stars = [];
+  let lastT = 0;
+  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function makeScene(){
+    const n = Math.min(120, Math.max(48, Math.round(w * h / 10500)));
+    flakes = [];
+    for (let i = 0; i < n; i++){
+      const near = Math.random() < 0.15;
+      flakes.push({
+        x: Math.random() * w, y: Math.random() * h,
+        r: near ? 4 + Math.random() * 4.5 : 0.8 + Math.random() * 2.1,
+        v: near ? 13 + Math.random() * 20 : 22 + Math.random() * 46,
+        sway: near ? 12 + Math.random() * 20 : 6 + Math.random() * 16,
+        swaySpeed: 0.35 + Math.random() * 0.5,
+        phase: Math.random() * Math.PI * 2,
+        alpha: near ? 0.16 + Math.random() * 0.2 : 0.3 + Math.random() * 0.45,
+        rot: Math.random() * Math.PI * 2,
+        rotV: (Math.random() - 0.5) * 0.5,
+        near
+      });
+    }
+    stars = [];
+    const sc = Math.min(75, Math.max(26, Math.round(w * h / 30000)));
+    for (let i = 0; i < sc; i++){
+      stars.push({ x: Math.random() * w, y: Math.random() * h * 0.78, r: 0.5 + Math.random() * 1.4,
+                   phase: Math.random() * Math.PI * 2, sp: 0.5 + Math.random() * 1.4, a: 0.16 + Math.random() * 0.34 });
+    }
+  }
+
+  function resize(){
+    w = window.innerWidth; h = window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    makeScene();
+    draw(0);
+  }
+
+  function drawFlake(f, t){
+    if (!f.near){
+      ctx.beginPath();
+      ctx.fillStyle = `rgba(255,248,236,${f.alpha})`;
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx.fill();
+      return;
+    }
+    ctx.save();
+    ctx.translate(f.x, f.y);
+    ctx.rotate(f.rot);
+    ctx.strokeStyle = `rgba(255,250,240,${f.alpha})`;
+    ctx.lineWidth = 1;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 6; i++){
+      ctx.rotate(Math.PI / 3);
+      ctx.beginPath();
+      ctx.moveTo(0, 0); ctx.lineTo(0, -f.r);
+      ctx.moveTo(0, -f.r * 0.62); ctx.lineTo(f.r * 0.26, -f.r * 0.82);
+      ctx.moveTo(0, -f.r * 0.62); ctx.lineTo(-f.r * 0.26, -f.r * 0.82);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function draw(t){
+    if (!ctx) return;
+    ctx.clearRect(0, 0, w, h);
+    for (const s of stars){
+      const a = s.a * (0.55 + 0.45 * Math.sin(t * 0.001 * s.sp + s.phase));
+      ctx.beginPath();
+      ctx.fillStyle = `rgba(255,244,214,${a})`;
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (const f of flakes) drawFlake(f, t);
+  }
+
+  function frame(t){
+    if (!lastT) lastT = t;
+    const dt = Math.min(0.05, (t - lastT) / 1000);
+    lastT = t;
+    for (const f of flakes){
+      f.y += f.v * dt;
+      f.x += Math.sin(t * 0.001 * f.swaySpeed + f.phase) * f.sway * dt + f.v * 0.06 * dt;
+      f.rot += f.rotV * dt;
+      if (f.y - f.r > h){ f.y = -f.r * 2; f.x = Math.random() * w; }
+      if (f.x < -24) f.x = w + 24;
+      if (f.x > w + 24) f.x = -24;
+    }
+    draw(t);
+    requestAnimationFrame(frame);
+  }
+
+  window.addEventListener('resize', resize);
+  resize();
+  if (!reduce) requestAnimationFrame(frame);
+})();
+
+// ---------- PWA ----------
+if ('serviceWorker' in navigator){
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>

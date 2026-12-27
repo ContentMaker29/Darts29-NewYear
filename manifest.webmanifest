@@ -1,0 +1,20 @@
+{
+  "name": "Новогодний захват мишени — Дартс Лига Поморья",
+  "short_name": "Новогодний захват",
+  "description": "Новогодняя версия игры «Захват мишени»: команды, гирлянды и мишень, которая украшается к победе.",
+  "lang": "ru",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "fullscreen"],
+  "orientation": "portrait",
+  "background_color": "#06101E",
+  "theme_color": "#071321",
+  "categories": ["sports", "games"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
