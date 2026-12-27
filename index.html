@@ -163,11 +163,17 @@
   .wedge{cursor:pointer}
   #lights, #rimLights{pointer-events:none}
   .garland{transition:opacity .3s ease; pointer-events:none}
-  .garland-shadow{fill:none; stroke:#04101B; stroke-width:5.2; stroke-linecap:round; stroke-linejoin:round; opacity:.62}
-  .garland-wire{fill:none; stroke:var(--col,#F7C65B); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
-  .bulb-wrap{animation:bulbTwinkle 2.4s ease-in-out infinite}
-  .bulb-halo{fill:var(--col,#F7C65B); opacity:.3; animation:bulbGlow 2.2s ease-in-out infinite}
-  .bulb{fill:var(--bulb,#FFF8EC); stroke:rgba(5,14,24,.35); stroke-width:.5}
+  .garland-shadow{fill:none; stroke:#04101B; stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round; opacity:.5; transition:opacity .35s ease}
+  .garland-wire{fill:none; stroke:rgba(207,224,243,.32); stroke-width:1.25; stroke-linecap:round; stroke-linejoin:round; transition:stroke .35s ease, stroke-width .35s ease}
+  .bulb-halo{fill:var(--col,#F7C65B); opacity:0; transition:opacity .35s ease}
+  .bulb{fill:#26394B; stroke:rgba(207,227,247,.38); stroke-width:.65; transition:fill .35s ease, stroke .35s ease}
+  .bulb-glint{fill:rgba(255,255,255,.55); transition:fill .35s ease}
+  .garland.on .garland-shadow{opacity:.62}
+  .garland.on .garland-wire{stroke:var(--col,#F7C65B); stroke-width:1.55}
+  .garland.on .bulb{fill:var(--bulb,#FFF8EC); stroke:rgba(255,255,255,.62)}
+  .garland.on .bulb-halo{opacity:.36; animation:bulbGlow 2.2s ease-in-out infinite}
+  .garland.on .bulb-glint{fill:#fff}
+  .garland.on .bulb-wrap{animation:bulbTwinkle 2.4s ease-in-out infinite}
   @keyframes bulbGlow{0%,100%{opacity:.18}50%{opacity:.56}}
   @keyframes bulbTwinkle{0%,100%{opacity:.86}50%{opacity:1}}
   .rim-halo{fill:var(--rc,#F7C65B); opacity:.22}
@@ -300,7 +306,7 @@
       BULL — такой же сектор. Кто первым захватил 11 секторов, тот победил.</div>
     <div class="setup-msg" id="setupMsg" aria-live="polite"></div>
     <button class="btn" id="start">Начать раунд</button>
-    <div class="setup-foot">Выберите ёлочный шар — на мишени загорятся гирлянды его цвета.</div>
+    <div class="setup-foot">Гирлянды уже лежат на мишени: захваченный сектор загорится цветом выбранного шара.</div>
   </div>
 </section>
 
@@ -446,6 +452,18 @@ function buildBoard(){
         <stop offset="68%" stop-color="#0A1726"/>
         <stop offset="100%" stop-color="#07101B"/>
       </radialGradient>
+      <radialGradient id="lightTeam0" cx="50%" cy="50%" r="70%">
+        <stop offset="0%" stop-color="#F2A03D" stop-opacity=".74"/>
+        <stop offset="42%" stop-color="#F2A03D" stop-opacity=".5"/>
+        <stop offset="76%" stop-color="#F2A03D" stop-opacity=".18"/>
+        <stop offset="100%" stop-color="#F2A03D" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="lightTeam1" cx="50%" cy="50%" r="70%">
+        <stop offset="0%" stop-color="#56BEEB" stop-opacity=".74"/>
+        <stop offset="42%" stop-color="#56BEEB" stop-opacity=".5"/>
+        <stop offset="76%" stop-color="#56BEEB" stop-opacity=".18"/>
+        <stop offset="100%" stop-color="#56BEEB" stop-opacity="0"/>
+      </radialGradient>
     </defs>
     <circle cx="${cx}" cy="${cy}" r="206" fill="url(#boardBg)" stroke="rgba(247,198,91,.45)" stroke-width="2"/>
   `;
@@ -491,8 +509,9 @@ function buildBoard(){
 function bulbMarkup(points, delayBase){
   return points.map((p, idx) =>
     `<g class="bulb-wrap" style="animation-delay:-${(delayBase + idx * 0.13).toFixed(2)}s">` +
-      `<circle class="bulb-halo" cx="${p[0].toFixed(2)}" cy="${p[1].toFixed(2)}" r="5.2"/>` +
-      `<circle class="bulb" cx="${p[0].toFixed(2)}" cy="${p[1].toFixed(2)}" r="2.2"/>` +
+      `<circle class="bulb-halo" cx="${p[0].toFixed(2)}" cy="${p[1].toFixed(2)}" r="5.5"/>` +
+      `<circle class="bulb" cx="${p[0].toFixed(2)}" cy="${p[1].toFixed(2)}" r="2.6"/>` +
+      `<circle class="bulb-glint" cx="${(p[0] - 0.85).toFixed(2)}" cy="${(p[1] - 0.85).toFixed(2)}" r="0.78"/>` +
     `</g>`
   ).join('');
 }
@@ -507,12 +526,12 @@ function buildGarlands(){
     for (let k = 0; k < 7; k++){
       const t = k / 6;
       const rr = 46 + t * 112;
-      const amp = 2.8 * (0.55 + 0.45 * Math.sin(Math.PI * t));
+      const amp = 2.2 * (0.55 + 0.45 * Math.sin(Math.PI * t));
       const off = (k % 2 ? 1 : -1) * amp;
       pts.push(polar(210, 210, rr, c + off));
     }
     const d = smoothCurve(pts);
-    html += `<g class="garland" data-num="${num}" style="opacity:0">` +
+    html += `<g class="garland" data-num="${num}">` +
               `<path class="garland-shadow" d="${d}"/>` +
               `<path class="garland-wire" d="${d}"/>` +
               bulbMarkup(pts, i * 0.18) +
@@ -520,7 +539,7 @@ function buildGarlands(){
   });
   const bullPts = Array.from({length: 10}, (_, k) => polar(210, 210, 26, k * 36));
   const dBull = 'M 210 184 A 26 26 0 1 1 210 236 A 26 26 0 1 1 210 184';
-  html += `<g class="garland" data-num="BULL" style="opacity:0">` +
+  html += `<g class="garland" data-num="BULL">` +
             `<path class="garland-shadow" d="${dBull}"/>` +
             `<path class="garland-wire" d="${dBull}"/>` +
             bulbMarkup(bullPts, 1.1) +
@@ -532,16 +551,14 @@ function updateGarlands(){
   document.querySelectorAll('.garland').forEach(g => {
     const key = g.dataset.num;
     const owner = state.claims[key];
-    if (owner === undefined){
-      g.style.opacity = 0;
-      g.classList.remove('on');
-      return;
-    }
-    const col = state.teams[owner].color;
-    g.style.setProperty('--col', col);
-    g.style.setProperty('--bulb', tint(col, .68));
-    g.classList.add('on');
+    const on = owner !== undefined;
+    g.classList.toggle('on', on);
     g.style.opacity = 1;
+    if (on){
+      const col = state.teams[owner].color;
+      g.style.setProperty('--col', col);
+      g.style.setProperty('--bulb', tint(col, .68));
+    }
   });
 }
 
@@ -617,7 +634,16 @@ function reportResult(game, text){
 }
 
 // ---------- отрисовка ----------
+function updateLightGradients(){
+  state.teams.forEach((team, i) => {
+    document.querySelectorAll(`#lightTeam${i} stop`).forEach(stop => {
+      stop.setAttribute('stop-color', team.color);
+    });
+  });
+}
+
 function render(){
+  updateLightGradients();
   document.querySelectorAll('#board .wedge').forEach(el => {
     const k = String(el.dataset.num);
     const owner = state.claims[k];
@@ -625,7 +651,7 @@ function render(){
       const idx = ORDER.indexOf(Number(el.dataset.num));
       el.setAttribute('fill', el.dataset.num === 'BULL' ? '#1C3148' : (idx % 2 ? '#162A3F' : '#111E2F'));
     } else {
-      el.setAttribute('fill', state.teams[owner].color);
+      el.setAttribute('fill', `url(#lightTeam${owner})`);
     }
   });
 
